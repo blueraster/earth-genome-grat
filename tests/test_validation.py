@@ -104,7 +104,9 @@ class TestCheckSites:
     def test_none_recharge_type_with_in_lieu_crop_has_no_issue(self):
         # build_sites keeps this case - it's the one way an in-lieu-only site is built.
         report = ValidationReport()
-        check_sites(report, [{**GOOD_SITE, "recharge_type": None, "crop": None, "in_lieu_crop": "Almonds"}])
+        check_sites(
+            report, [{**GOOD_SITE, "recharge_type": None, "crop": None, "in_lieu_crop": "Almonds", "in_lieu": "Y"}]
+        )
         assert not any("silently dropped" in i.message for i in report.warnings)
 
     def test_ofr_site_without_crop_or_in_lieu_crop_is_a_warning(self):
@@ -181,7 +183,7 @@ class TestCheckSites:
         report = ValidationReport()
         check_sites(
             report,
-            [{**GOOD_SITE, "crop": None, "in_lieu_crop": "Almonds", "region_number": 8}],
+            [{**GOOD_SITE, "crop": None, "in_lieu_crop": "Almonds", "in_lieu": "Y", "region_number": 8}],
             crop_calendar_in_lieu={"Almonds": {"10": [0.1] * 366}},
         )
         assert any("In_lieu_crop/region_number combination" in i.message for i in report.errors)
@@ -195,7 +197,9 @@ class TestCheckSites:
 
     def test_field_in_lieu_crop_missing_from_calendar_is_a_warning(self):
         report = ValidationReport()
-        check_sites(report, [{**GOOD_SITE, "crop": None, "in_lieu_crop": "Wheat"}], valid_il_crops=["Almonds"])
+        check_sites(
+            report, [{**GOOD_SITE, "crop": None, "in_lieu_crop": "Wheat", "in_lieu": "Y"}], valid_il_crops=["Almonds"]
+        )
         assert any("['Wheat']" in i.message for i in report.warnings)
 
     def test_in_lieu_region_number_normalized_like_build_sites(self):
@@ -204,10 +208,25 @@ class TestCheckSites:
         report = ValidationReport()
         check_sites(
             report,
-            [{**GOOD_SITE, "crop": None, "in_lieu_crop": "Almonds", "region_number": 8.0}],
+            [{**GOOD_SITE, "crop": None, "in_lieu_crop": "Almonds", "in_lieu": "Y", "region_number": 8.0}],
             crop_calendar_in_lieu={"Almonds": {"8": [0.1] * 366}},
         )
         assert not any("In_lieu_crop/region_number combination" in i.message for i in report.errors)
+
+    def test_in_lieu_crop_without_in_lieu_flag_is_not_checked(self):
+        report = ValidationReport()
+        check_sites(report, [{**GOOD_SITE, "in_lieu_crop": "Wheat"}], valid_il_crops=["Almonds"])
+        assert not any("In-lieu crop type" in i.message for i in report.warnings)
+
+    def test_no_site_flagged_in_lieu_is_a_warning(self):
+        report = ValidationReport()
+        check_sites(report, [{**GOOD_SITE, "in_lieu_crop": "Almonds"}])
+        assert any("No site has in_lieu set to yes" in i.message for i in report.warnings)
+
+    def test_none_recharge_type_with_in_lieu_crop_but_no_flag_is_dropped(self):
+        report = ValidationReport()
+        check_sites(report, [{**GOOD_SITE, "recharge_type": None, "crop": None, "in_lieu_crop": "Almonds"}])
+        assert any("silently dropped" in i.message for i in report.warnings)
 
 
 class TestCheckWAFR:
