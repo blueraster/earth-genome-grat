@@ -348,6 +348,29 @@ class TestBuildSites:
         get_sites.build_sites([site])
         assert site["wafr_sources_primary"] == "Folsom Lake"
 
+    def test_build_sites_in_lieu_needs_flag(self):
+        row = {"recharge_type": "OFR", "soil_type": "A", "cfs_limit": 15, "in_lieu_crop": "Corn"}
+        rows = [{**row, "grat_id": 1, "in_lieu": "Y"}, {**row, "grat_id": 2}, {**row, "grat_id": 3, "in_lieu": "N"}]
+        sites = get_sites.build_sites(rows)
+        assert [s.in_lieu_crop for s in sites] == ["Corn", None, None]
+
+    def test_build_sites_in_lieu_only_site_needs_flag(self):
+        row = {"grat_id": 1, "recharge_type": None, "soil_type": "A", "cfs_limit": 15, "in_lieu_crop": "Corn"}
+        assert get_sites.build_sites([row]) == []
+        assert len(get_sites.build_sites([{**row, "in_lieu": "y"}])) == 1
+
+    def test_is_in_lieu_eligible(self):
+        assert get_sites.is_in_lieu_eligible("Y")
+        assert get_sites.is_in_lieu_eligible(" y ")
+        assert get_sites.is_in_lieu_eligible(True)
+        for value in ["YES", "yes", "Yes", "true", "True", "T", "1", 1]:
+            assert get_sites.is_in_lieu_eligible(value), value
+        assert not get_sites.is_in_lieu_eligible("N")
+        assert not get_sites.is_in_lieu_eligible("No")
+        assert not get_sites.is_in_lieu_eligible("False")
+        assert not get_sites.is_in_lieu_eligible(0)
+        assert not get_sites.is_in_lieu_eligible(None)
+
 
 class TestCCCMultiplier:
     def setup_method(self) -> None:

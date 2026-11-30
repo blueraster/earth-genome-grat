@@ -97,8 +97,27 @@ def parse_bottleneck_ids(bottleneck_id_string):
     return [int(x) for x in helpers.split_multivalues(bottleneck_id_string)] or None
 
 
+IN_LIEU_YES_VALUES = {"Y", "YES", "T", "TRUE", "1"}
+
+
+def is_in_lieu_eligible(in_lieu):
+    """True if `in_lieu` is a yes value: Y, Yes, T, True or 1 (any case), `True` or `1`.
+
+    Args:
+        in_lieu: the site's `in_lieu` attribute
+
+    Returns:
+        bool
+    """
+    if isinstance(in_lieu, str):
+        return in_lieu.strip().upper() in IN_LIEU_YES_VALUES
+    return in_lieu is True or (isinstance(in_lieu, Number) and in_lieu == 1)
+
+
 def build_sites(sites_dictionary_list):
     """Takes a list of input dictionaries and creates the OFR + Basin + other object types.
+
+    `in_lieu_crop` is cleared on sites whose `in_lieu` is not a yes value.
 
     Args:
         sites_dictionary_list: list of site attribute dictionaries, keyed by `Basin` and `Farm` argument names
@@ -109,6 +128,9 @@ def build_sites(sites_dictionary_list):
     sites = []
     for p in sites_dictionary_list:
         p = dict(p)  # leave the caller's dictionary unchanged
+        if not is_in_lieu_eligible(p.pop("in_lieu", None)):
+            p["in_lieu_crop"] = None
+
         region_number = p.get("region_number")
         if isinstance(region_number, Number) and region_number % 1 == 0:
             p["region_number"] = str(int(region_number))

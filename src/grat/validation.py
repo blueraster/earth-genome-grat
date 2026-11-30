@@ -31,7 +31,7 @@ from dataclasses import dataclass, field
 from numbers import Number
 
 from grat.loaders.get_ccc import ccc_valid_crops, ccc_valid_soil_types
-from grat.loaders.get_sites import parse_bottleneck_ids, parse_compatible_sources
+from grat.loaders.get_sites import is_in_lieu_eligible, parse_bottleneck_ids, parse_compatible_sources
 from grat.model.constants import DAYS_PER_WATER_YEAR
 
 
@@ -124,7 +124,7 @@ def _would_build(site):
 
     Mirrors `grat.loaders.get_sites.build_sites`'s branching exactly: only
     `recharge_type` of `"OFR"` or `"Basin"` survive outright, and `recharge_type=None`
-    survives only alongside an `in_lieu_crop`. Any other `recharge_type` - including
+    survives only alongside an `in_lieu_crop` with `in_lieu` set to yes. Any other `recharge_type` - including
     `"Canal"`, which is never built from a sites row - is dropped, in_lieu_crop or not.
 
     Args:
@@ -136,7 +136,7 @@ def _would_build(site):
     recharge_type = site.get("recharge_type")
     if recharge_type in ("OFR", "Basin"):
         return True
-    return recharge_type is None and site.get("in_lieu_crop") is not None
+    return recharge_type is None and site.get("in_lieu_crop") is not None and is_in_lieu_eligible(site.get("in_lieu"))
 
 
 @dataclass
@@ -254,7 +254,7 @@ def check_sites(
         report.warning(
             "sites",
             f"{len(dropped)} site(s) will be silently dropped by build_sites - recharge_type must be "
-            f'"OFR", "Basin", or None with an in_lieu_crop set, e.g. ids {dropped[:5]}.',
+            f'"OFR", "Basin", or None with an in_lieu_crop and in_lieu yes, e.g. ids {dropped[:5]}.',
         )
 
     non_numeric_acres = [s.get("grat_id") for s in sites if not _is_number(s.get("acres"))]
@@ -277,15 +277,25 @@ def check_sites(
         )
 
     ofr_sites = [s for s in sites if s.get("recharge_type") == "OFR"]
-    # in-lieu recharge only happens on fields - a basin's in_lieu_crop is never read
-    in_lieu_sites = [s for s in sites if s.get("recharge_type") != "Basin"]
+    # in_lieu_crop is only read on fields flagged in_lieu yes
+    in_lieu_sites = [s for s in sites if s.get("recharge_type") != "Basin" and is_in_lieu_eligible(s.get("in_lieu"))]
 
-    neither_crop = [s.get("grat_id") for s in ofr_sites if not s.get("crop") and not s.get("in_lieu_crop")]
+    if not in_lieu_sites and any(s.get("in_lieu_crop") for s in sites if s.get("recharge_type") != "Basin"):
+        report.warning(
+            "sites",
+            "No site has in_lieu set to yes, so no in-lieu recharge will run - check IN_LIEU is mapped to in_lieu.",
+        )
+
+    neither_crop = [
+        s.get("grat_id")
+        for s in ofr_sites
+        if not s.get("crop") and not (s.get("in_lieu_crop") and is_in_lieu_eligible(s.get("in_lieu")))
+    ]
     if neither_crop:
         report.warning(
             "sites",
-            f"{len(neither_crop)} OFR site(s) have neither crop nor in_lieu_crop set and will be dropped by "
-            f"drop_invalid_sites, e.g. ids {neither_crop[:5]}.",
+            f"{len(neither_crop)} OFR site(s) have neither crop nor in_lieu_crop (with in_lieu yes) set and "
+            f"will be dropped by drop_invalid_sites, e.g. ids {neither_crop[:5]}.",
         )
 
     if valid_crops is not None:
