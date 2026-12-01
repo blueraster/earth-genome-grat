@@ -1,9 +1,8 @@
 # `grat.model`
 
-The recharge assessment model. It answers one question, one day at a time, for an
-entire span of water years: given the water available for recharge (WAFR) on a given
-day, how much of it reaches each canal, basin and field, and how much of that
-eventually reaches groundwater?
+The groundwater recharge assessment model. It answers one question, one day at a time, 
+for an entire span of water years: given the water available for recharge (WAFR),
+how much of it reaches each canal, basin, and field to recharge the groundwater?
 
 
 ## Core concepts
@@ -17,7 +16,7 @@ eventually reaches groundwater?
   `source name -> daily array`. The model draws this down as it allocates water, so
   callers that need the original values should keep their own copy (`run_grat` does
   this for the reports layer, via `raw_wafr`).
-- **Site**: a canal, basin or farm. Every site is built on `BaseSite` and carries both
+- **Site**: a canal, basin, or farm. Every site is built on `BaseSite` and carries both
   static attributes (area, location, which WAFR sources can reach it) and per-day
   arrays the model fills in as the year is allocated.
 - **Bottleneck**: a shared daily delivery limit. A site behind a bottleneck is capped
@@ -35,7 +34,7 @@ eventually reaches groundwater?
 | `BaseSite` | — | Shared foundation: static attributes, the `precip`/`wafr_log` arrays, `sort_index`. Not used directly. |
 | `Canal(Basin)` | `"Canal"` | A conveyance structure (canal, slough, river). Shares water across every canal it can reach in proportion to headroom, via `proportionally_fill`, rather than filling in priority order. Capacity is a daily array, and it accepts no WAFR during the irrigation season (assumed already full for delivery). |
 | `Basin` | `"Basin"` | A managed recharge facility. Water stands in the basin (`current_capacity`) and drains to groundwater at `perc_rate` acre-feet/day, so recharge happens over several days. Filled in priority order until full or the day's WAFR runs out. |
-| `Farm` | `"OFR"` and/or in-lieu | A field. Supports two independent recharge methods tracked in separate arrays: **on-farm recharge** (surface water applied beyond crop demand, capped by the crop compatibility calendar) and **in-lieu recharge** (surface water substituted for pumping, capped by a separate in-lieu calendar). In-lieu requires both an `in_lieu_crop` and `in_lieu` set to yes (Y, Yes, T, True or 1). A farm with both a `crop` and an eligible `in_lieu_crop` takes part in both. |
+| `Farm` | `"OFR"` and/or in-lieu | A field. Supports two independent recharge methods tracked in separate arrays: **on-farm recharge** (surface water applied beyond crop demand, capped by the crop compatibility calendar) and **in-lieu recharge** (surface water substituted for pumping, capped by a separate in-lieu calendar). A farm with both a `crop` and an `in_lieu_crop` takes part in both. |
 
 How much each site can take on a day is always the smallest of: its own headroom
 (capacity, or crop-calendar rate × area), the WAFR still available from a compatible
@@ -44,12 +43,12 @@ source, and whatever its bottlenecks still allow.
 ## Allocation order
 
 Within a day, `engine.use_sites` runs a fixed sequence **twice** — once against each
-site's primary (in-district) WAFR sources, once against secondary (out-of-district)
-sources for whatever is left:
+site's primary (generally in-district) WAFR sources, and once against secondary 
+(generally out-of-district) sources for whatever is left:
 
 1. **Canals** (`fill_canals` → `proportionally_fill`) — shared proportionally, largest
    WAFR source first.
-2. **In-lieu fields** (`use_farms(..., in_lieu=True)`).
+2. **In-lieu recharge fields** (`use_farms(..., in_lieu=True)`).
 3. **Basins** (`fill_basins`).
 4. **On-farm recharge fields** (`use_farms(..., in_lieu=False)`).
 
