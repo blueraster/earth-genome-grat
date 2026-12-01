@@ -27,6 +27,7 @@ nav:
   - Guides:
       - Model: model.md
       - Reports: reports.md
+      - Dataset Prep: dataprep.md
   # The "API reference" section is generated from the docstrings in src/grat by mkdocs-api-autonav.
 
 plugins:
